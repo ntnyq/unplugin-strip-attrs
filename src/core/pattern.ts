@@ -48,13 +48,9 @@ export function matchesPattern(
       : value.toLowerCase() === pattern.toLowerCase()
   }
 
-  if (caseSensitive) {
-    return pattern.test(value)
-  }
-
-  const flags = pattern.flags.includes('i')
-    ? pattern.flags
-    : `${pattern.flags}i`
+  const stableFlags = pattern.flags.replaceAll(/[gy]/gu, '')
+  const flags =
+    caseSensitive || stableFlags.includes('i') ? stableFlags : `${stableFlags}i`
   return new RegExp(pattern.source, flags).test(value)
 }
 

@@ -83,6 +83,19 @@ describe('options behavior', () => {
     )
   })
 
+  it('matches global regex patterns deterministically', () => {
+    const options = resolveOptions({
+      attrs: [/^data-/gu],
+      caseSensitive: true,
+    })
+
+    const input =
+      '<div data-one="1" data-two="2" data-three="3" class="ok"></div>'
+    const result = stripAttrs(input, 'GlobalRegex.html', options)
+
+    expect(result.code).toBe('<div class="ok"></div>')
+  })
+
   it('supports keepAttrs string and regex patterns', () => {
     const options = resolveOptions({
       attrs: ['data-testid', 'data-cy', 'data-qa'],
