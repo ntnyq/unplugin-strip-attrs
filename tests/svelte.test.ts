@@ -38,6 +38,17 @@ describe('svelte transform', () => {
     expect(result.code).not.toContain('data-cy')
   })
 
+  it('preserves tag-like strings inside template expressions', () => {
+    const options = resolveOptions({})
+    const input = `{'<span data-testid="keep-string"></span>'}
+<span data-testid="drop"></span>`
+
+    const result = stripAttrs(input, 'Expression.svelte', options)
+
+    expect(result.code).toContain(`'<span data-testid="keep-string"></span>'`)
+    expect(result.code).toContain('<span></span>')
+  })
+
   registerOptionMatrixTests('svelte', 'svelte', {
     attrsInput:
       '<div data-qa="x" data-e2e-id="abc" data-testid="keep" data-cy="keep"></div>',

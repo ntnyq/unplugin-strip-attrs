@@ -1,11 +1,12 @@
+import MagicString from 'magic-string'
 import type { OptionsResolved, QuoteChar, StripResult } from '../types'
 import { getTagName } from './pattern'
+import { getProtectedRanges, isJsxModule } from './protected'
 import { cleanTag } from './tag'
+import { readBracedEnd } from './value'
 
 const COMMENT_OPEN = '<!--'
-const COMMENT_OPEN_LEN = COMMENT_OPEN.length
 const COMMENT_CLOSE = '-->'
-const COMMENT_CLOSE_LEN = COMMENT_CLOSE.length
 
 /**
  * Reports whether the character is part of an identifier.
@@ -22,13 +23,32 @@ function isWordChar(char: string | undefined): boolean {
  *
  * @param code Full source text.
  * @param start Index of `<`.
+ * @param isJsx Whether the source module uses JSX syntax.
  * @returns Whether this looks like a tag start.
  */
-function isLikelyTagStart(code: string, start: number): boolean {
+function isLikelyTagStart(
+  code: string,
+  start: number,
+  isJsx: boolean,
+): boolean {
   const prev = code[start - 1]
   const next = code[start + 1]
   const possibleTag = /[A-Za-z!/]/u.test(next || '')
-  return possibleTag && !isWordChar(prev)
+  if (!possibleTag || !isWordChar(prev)) {
+    return possibleTag
+  }
+
+  if (!isJsx) {
+    return false
+  }
+
+  let wordStart = start - 1
+  while (wordStart >= 0 && isWordChar(code[wordStart])) {
+    wordStart -= 1
+  }
+
+  const previousWord = code.slice(wordStart + 1, start)
+  return previousWord === 'return' || previousWord === 'yield'
 }
 
 /**
@@ -42,7 +62,7 @@ function readCommentEnd(code: string, start: number): number {
   if (!code.startsWith(COMMENT_OPEN, start)) {
     return -1
   }
-  return code.indexOf(COMMENT_CLOSE, start + COMMENT_OPEN_LEN)
+  return code.indexOf(COMMENT_CLOSE, start + COMMENT_OPEN.length)
 }
 
 /**
@@ -76,7 +96,24 @@ function findRawTextCloseStart(
   tagName: string,
 ): number {
   const lower = code.toLowerCase()
-  return lower.indexOf(`</${tagName}`, from)
+  const closePrefix = `</${tagName}`
+  let searchStart = from
+
+  while (searchStart < code.length) {
+    const closeStart = lower.indexOf(closePrefix, searchStart)
+    if (closeStart === -1) {
+      return -1
+    }
+
+    const boundary = code[closeStart + closePrefix.length]
+    if (boundary === '>' || boundary === '/' || /\s/u.test(boundary || '')) {
+      return closeStart
+    }
+
+    searchStart = closeStart + closePrefix.length
+  }
+
+  return -1
 }
 
 /**
@@ -85,27 +122,24 @@ function findRawTextCloseStart(
  * @param code Full source text.
  * @param end End index of current opening tag.
  * @param tag Full tag literal.
- * @returns Next cursor and raw text payload to append.
+ * @returns Next source cursor.
  */
 function getNextIndexAfterRawText(
   code: string,
   end: number,
   tag: string,
-): { i: number; rawText: string } {
+): number {
   const tagName = getTagName(tag)
   if (!tagName || !isRawTextOpenTag(tag, tagName)) {
-    return { i: end + 1, rawText: '' }
+    return end + 1
   }
 
   const closeStart = findRawTextCloseStart(code, end + 1, tagName)
   if (closeStart === -1) {
-    return { i: end + 1, rawText: '' }
+    return code.length
   }
 
-  return {
-    i: closeStart,
-    rawText: code.slice(end + 1, closeStart),
-  }
+  return closeStart
 }
 
 /**
@@ -119,10 +153,10 @@ function findTagEnd(code: string, start: number): number {
   let end = start + 1
   let quote: QuoteChar = ''
   let escaped = false
-  let braceDepth = 0
 
   while (end < code.length) {
     const ch = code[end]
+    let nextEnd = end + 1
 
     if (quote) {
       if (!escaped && ch === quote) {
@@ -132,22 +166,56 @@ function findTagEnd(code: string, start: number): number {
     } else if (ch === '"' || ch === "'" || ch === '`') {
       quote = ch
       escaped = false
+    } else if (ch === '{') {
+      nextEnd = readBracedEnd(code, end)
     } else {
-      if (ch === '{') {
-        braceDepth += 1
-      } else if (ch === '}' && braceDepth > 0) {
-        braceDepth -= 1
-      }
-
-      if (ch === '>' && braceDepth === 0) {
+      if (ch === '>') {
         return end
       }
     }
 
-    end += 1
+    end = nextEnd
   }
 
   return -1
+}
+
+interface TagTransformResult {
+  changed: boolean
+  nextIndex: number
+}
+
+interface TagTransformContext {
+  transformed: MagicString
+  code: string
+  start: number
+  id: string
+  options: OptionsResolved
+}
+
+/**
+ * Transforms a tag at the requested source position.
+ *
+ * @param context Tag transformation state and resolved options.
+ * @returns Whether the tag changed and the next source cursor.
+ */
+function transformTagAt(context: TagTransformContext): TagTransformResult {
+  const { code, id, options, start, transformed } = context
+  const end = findTagEnd(code, start)
+  if (end === -1) {
+    return { changed: false, nextIndex: code.length }
+  }
+
+  const tag = code.slice(start, end + 1)
+  const cleaned = cleanTag(tag, id, options)
+  for (const range of cleaned.removedRanges) {
+    transformed.remove(start + range.start, start + range.end)
+  }
+
+  return {
+    changed: cleaned.changed,
+    nextIndex: getNextIndexAfterRawText(code, end, tag),
+  }
 }
 
 /**
@@ -163,48 +231,70 @@ export function stripAttrs(
   id: string,
   options: OptionsResolved,
 ): StripResult {
-  let out = ''
+  const transformed = new MagicString(code)
   let i = 0
   let changed = false
+  let protectedRangeIndex = 0
+  const isJsx = isJsxModule(id)
+  const protectedRanges = getProtectedRanges(code, id)
 
   while (i < code.length) {
     const start = code.indexOf('<', i)
 
     if (start === -1) {
-      out += code.slice(i)
       break
     }
 
-    out += code.slice(i, start)
+    while (
+      protectedRangeIndex < protectedRanges.length &&
+      protectedRanges[protectedRangeIndex].end <= start
+    ) {
+      protectedRangeIndex += 1
+    }
 
-    const commentEnd = readCommentEnd(code, start)
-    if (commentEnd === -1) {
-      const likelyTagStart = isLikelyTagStart(code, start)
-      if (likelyTagStart) {
-        const end = findTagEnd(code, start)
-        if (end === -1) {
-          out += code.slice(start)
-          break
-        }
-
-        const tag = code.slice(start, end + 1)
-        const cleaned = cleanTag(tag, id, options)
-        out += cleaned.code
-        changed ||= cleaned.changed
-
-        const next = getNextIndexAfterRawText(code, end, tag)
-        const { i: nextIndex, rawText } = next
-        out += rawText
-        i = nextIndex
-      } else {
-        out += '<'
-        i = start + 1
-      }
+    const protectedRange = protectedRanges[protectedRangeIndex]
+    if (
+      protectedRange &&
+      protectedRange.start <= start &&
+      start < protectedRange.end
+    ) {
+      i = protectedRange.end
     } else {
-      out += code.slice(start, commentEnd + COMMENT_CLOSE_LEN)
-      i = commentEnd + COMMENT_CLOSE_LEN
+      const isComment = code.startsWith(COMMENT_OPEN, start)
+      if (isComment) {
+        const commentEnd = readCommentEnd(code, start)
+        i = commentEnd === -1 ? code.length : commentEnd + COMMENT_CLOSE.length
+      } else {
+        const likelyTagStart = isLikelyTagStart(code, start, isJsx)
+        if (likelyTagStart) {
+          const result = transformTagAt({
+            code,
+            id,
+            options,
+            start,
+            transformed,
+          })
+
+          changed ||= result.changed
+          i = result.nextIndex
+        } else {
+          i = start + 1
+        }
+      }
     }
   }
 
-  return { code: out, changed }
+  if (!changed) {
+    return { code, changed: false }
+  }
+
+  return {
+    changed: true,
+    code: transformed.toString(),
+    map: transformed.generateMap({
+      hires: true,
+      includeContent: true,
+      source: id,
+    }),
+  }
 }

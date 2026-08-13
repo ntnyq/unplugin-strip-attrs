@@ -38,7 +38,7 @@ export const StripAttrs: UnpluginInstance<Options | undefined, false> =
 
           return {
             code: result.code,
-            map: undefined,
+            map: result.map,
           }
         },
       },

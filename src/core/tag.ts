@@ -9,6 +9,15 @@ interface AttrToken {
   value: string | undefined
 }
 
+interface SourceRange {
+  end: number
+  start: number
+}
+
+interface TagStripResult extends StripResult {
+  removedRanges: SourceRange[]
+}
+
 type TagPart =
   | { type: 'end'; text: string; next: number }
   | { type: 'raw'; text: string; next: number }
@@ -148,17 +157,19 @@ export function cleanTag(
   tag: string,
   id: string,
   options: OptionsResolved,
-): StripResult {
+): TagStripResult {
   const meta = shouldSkipTag(tag, options)
   if (meta.skip) {
-    return { code: tag, changed: false }
+    return { code: tag, changed: false, removedRanges: [] }
   }
 
   let i = meta.index
   let out = tag.slice(0, i)
   let changed = false
+  const removedRanges: SourceRange[] = []
 
   while (i < tag.length) {
+    const partStart = i
     const part = readTagPart(tag, i)
     i = part.next
 
@@ -177,9 +188,10 @@ export function cleanTag(
         out += part.token.leadingWs + part.token.source
       } else {
         changed = true
+        removedRanges.push({ end: part.next, start: partStart })
       }
     }
   }
 
-  return { code: out, changed }
+  return { code: out, changed, removedRanges }
 }

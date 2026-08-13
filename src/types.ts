@@ -1,4 +1,4 @@
-import type { FilterPattern } from 'unplugin'
+import type { FilterPattern, SourceMapCompact } from 'unplugin'
 
 /**
  * Shared quote character type used when scanning tag expressions.
@@ -18,6 +18,11 @@ export interface StripResult {
    * Whether the source code changed.
    */
   changed: boolean
+
+  /**
+   * Source map for transformed source code.
+   */
+  map?: SourceMapCompact
 }
 
 /**

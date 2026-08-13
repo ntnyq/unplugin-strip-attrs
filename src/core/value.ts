@@ -41,13 +41,109 @@ function readQuoted(input: string, start: number): number {
 }
 
 /**
- * Reads a braced JavaScript expression and returns the next cursor index.
+ * Determines whether a slash can start a JavaScript regular expression.
+ *
+ * @param input Full JavaScript source text.
+ * @param start Index of the slash character.
+ * @returns Whether the slash can begin a regular-expression literal.
+ */
+function canStartRegex(input: string, start: number): boolean {
+  let i = start - 1
+  while (i >= 0 && /\s/u.test(input[i])) {
+    i -= 1
+  }
+
+  if (i < 0 || /[!%&(*+,/:;<=>?[^{|~-]/u.test(input[i])) {
+    return true
+  }
+
+  const wordEnd = i + 1
+  while (i >= 0 && /[\w$]/u.test(input[i])) {
+    i -= 1
+  }
+
+  const previousWord = input.slice(i + 1, wordEnd)
+  return /^(?:await|case|delete|in|instanceof|new|of|return|throw|typeof|void|yield)$/u.test(
+    previousWord,
+  )
+}
+
+/**
+ * Reads a JavaScript regular-expression literal and its flags.
+ *
+ * @param input Full JavaScript source text.
+ * @param start Index of the opening slash.
+ * @returns Index after the literal, or the fallback cursor when unterminated.
+ */
+function readRegex(input: string, start: number): number {
+  let i = start + 1
+  let escaped = false
+  let inCharacterClass = false
+
+  while (i < input.length) {
+    const ch = input[i]
+    if (!escaped) {
+      if (ch === '[') {
+        inCharacterClass = true
+      } else if (ch === ']') {
+        inCharacterClass = false
+      } else if (ch === '/' && !inCharacterClass) {
+        i += 1
+        while (i < input.length && /[A-Za-z]/u.test(input[i])) {
+          i += 1
+        }
+        return i
+      } else if (ch === '\n' || ch === '\r') {
+        return start + 1
+      }
+    }
+
+    escaped = !escaped && ch === '\\'
+    i += 1
+  }
+
+  return start + 1
+}
+
+/**
+ * Reads a JavaScript string, comment, or regular expression token.
+ *
+ * @param input Source string.
+ * @param start Token start index.
+ * @returns Token end index, or `undefined` when no protected token starts here.
+ */
+export function readJavaScriptTokenEnd(
+  input: string,
+  start: number,
+): number | undefined {
+  const ch = input[start]
+  if (ch === '"' || ch === "'" || ch === '`') {
+    return readQuoted(input, start)
+  }
+
+  if (ch === '/' && input[start + 1] === '/') {
+    const lineEnd = input.indexOf('\n', start + 2)
+    return lineEnd === -1 ? input.length : lineEnd
+  }
+
+  if (ch === '/' && input[start + 1] === '*') {
+    const commentEnd = input.indexOf('*/', start + 2)
+    return commentEnd === -1 ? input.length : commentEnd + 2
+  }
+
+  if (ch === '/' && canStartRegex(input, start)) {
+    return readRegex(input, start)
+  }
+}
+
+/**
+ * Reads a braced JavaScript expression while skipping lexical constructs.
  *
  * @param input Source string.
  * @param start Start index pointing to opening brace.
  * @returns Index after the braced expression.
  */
-function readBraced(input: string, start: number): number {
+export function readBracedEnd(input: string, start: number): number {
   let i = start
   let depth = 0
   let quote: QuoteChar = ''
@@ -55,6 +151,7 @@ function readBraced(input: string, start: number): number {
 
   while (i < input.length) {
     const ch = input[i]
+    let nextIndex = i + 1
 
     if (quote) {
       if (!escaped && ch === quote) {
@@ -64,6 +161,11 @@ function readBraced(input: string, start: number): number {
     } else if (ch === '"' || ch === "'" || ch === '`') {
       quote = ch
       escaped = false
+    } else if (ch === '/') {
+      const tokenEnd = readJavaScriptTokenEnd(input, i)
+      if (tokenEnd !== undefined) {
+        nextIndex = tokenEnd
+      }
     } else if (ch === '{') {
       depth += 1
     } else if (ch === '}') {
@@ -73,7 +175,7 @@ function readBraced(input: string, start: number): number {
       }
     }
 
-    i += 1
+    i = nextIndex
   }
 
   return i
@@ -110,7 +212,7 @@ export function readValueEnd(input: string, start: number): number {
   }
 
   if (input[start] === '{') {
-    return readBraced(input, start)
+    return readBracedEnd(input, start)
   }
 
   return readBare(input, start)

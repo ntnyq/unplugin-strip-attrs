@@ -37,6 +37,60 @@ export function View() {
     expect(result.code).not.toContain('data-cy=')
   })
 
+  it('handles regex literals and comments inside attribute expressions', () => {
+    const options = resolveOptions({})
+    const input = `
+<div data-testid={/}/.test(value) ? 'a>b' : 'c'} className="regex" />
+<div data-testid={/* } */ value} className="comment" />
+`
+
+    const result = stripAttrs(input, 'Expressions.jsx', options)
+
+    expect(result.code).toContain('<div className="regex" />')
+    expect(result.code).toContain('<div className="comment" />')
+  })
+
+  it('strips compact JSX without changing JavaScript literals', () => {
+    const options = resolveOptions({})
+    const input = `
+const example = '<div data-testid="keep-string"></div>'
+const pattern = /<div data-testid="keep-regex">/
+// <div data-testid="keep-comment"></div>
+export function View(){return<div data-testid="drop" className="ok" />}
+`
+
+    const result = stripAttrs(input, 'Compact.jsx', options)
+
+    expect(result.code).toContain(`'<div data-testid="keep-string"></div>'`)
+    expect(result.code).toContain('/<div data-testid="keep-regex">/')
+    expect(result.code).toContain('// <div data-testid="keep-comment"></div>')
+    expect(result.code).toContain('return<div className="ok" />')
+  })
+
+  it('does not treat apostrophes in JSX text as JavaScript strings', () => {
+    const options = resolveOptions({})
+    const input =
+      'export function View(){return <><p>don\'t</p><span data-testid="drop">stop</span></>}'
+
+    const result = stripAttrs(input, 'Text.jsx', options)
+
+    expect(result.code).toContain("<p>don't</p><span>stop</span>")
+  })
+
+  it('preserves literals after TSX generic parameter lists', () => {
+    const options = resolveOptions({})
+    const input = `
+const identity = <T,>(value: T) => value
+const example = '<div data-testid="keep-string"></div>'
+export function View(){return <div data-testid="drop" />}
+`
+
+    const result = stripAttrs(input, 'Generic.tsx', options)
+
+    expect(result.code).toContain(`'<div data-testid="keep-string"></div>'`)
+    expect(result.code).toContain('return <div />')
+  })
+
   registerOptionMatrixTests('jsx', 'jsx', {
     attrsInput:
       '<div data-qa="x" data-e2e-id="abc" data-testid="keep" data-cy="keep" />',

@@ -29,6 +29,36 @@ describe('html transform', () => {
     expect(result.code).not.toContain('data-cy="hero"')
   })
 
+  it('requires a complete raw-text closing tag name', () => {
+    const options = resolveOptions({})
+    const input = `<script>
+const example = '</scripture><div data-testid="keep-string"></div>'
+</script>
+<main data-testid="drop"></main>`
+
+    const result = stripAttrs(input, 'raw-text.html', options)
+
+    expect(result.code).toContain(
+      `'</scripture><div data-testid="keep-string"></div>'`,
+    )
+    expect(result.code).toContain('<main></main>')
+  })
+
+  it('preserves unterminated comments and raw-text blocks', () => {
+    const options = resolveOptions({})
+    const comment = '<!-- <span>still commented <div data-testid="keep"></div>'
+    const script = '<script>const example = \'<div data-testid="keep"></div>\''
+
+    expect(stripAttrs(comment, 'comment.html', options)).toMatchObject({
+      changed: false,
+      code: comment,
+    })
+    expect(stripAttrs(script, 'script.html', options)).toMatchObject({
+      changed: false,
+      code: script,
+    })
+  })
+
   registerOptionMatrixTests('html', 'html', {
     attrsInput:
       '<div data-qa="x" data-e2e-id="abc" data-testid="keep" data-cy="keep"></div>',

@@ -65,6 +65,19 @@ describe('vue transform', () => {
     )
   })
 
+  it('preserves tag-like strings inside template interpolations', () => {
+    const options = resolveOptions({})
+    const input = `<template>
+  {{ '<span data-testid="keep-string"></span>' }}
+  <span data-testid="drop"></span>
+</template>`
+
+    const result = stripAttrs(input, 'Interpolation.vue', options)
+
+    expect(result.code).toContain(`'<span data-testid="keep-string"></span>'`)
+    expect(result.code).toContain('<span></span>')
+  })
+
   registerOptionMatrixTests('vue', 'vue', {
     attrsInput:
       '<div data-qa="x" :data-e2e-id="id" data-testid="keep" data-cy="keep"></div>',
