@@ -25,7 +25,7 @@ importers:
         specifier: ^2.1.10
         version: 2.1.10(@rspack/core@2.1.10(@swc/helpers@0.5.23))
       '@types/node':
-        specifier: ^26.0.0
+        specifier: ^26.2.0
         version: 26.2.0
       bumpp:
         specifier: ^12.2.1

@@ -98,7 +98,7 @@
   "devDependencies": {
     "@farmfe/core": "^1.7.11",
     "@rspack/cli": "^2.1.10",
-    "@types/node": "^26.0.0",
+    "@types/node": "^26.2.0",
     "bumpp": "^12.2.1",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
