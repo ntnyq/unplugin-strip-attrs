@@ -91,6 +91,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@rollup/pluginutils": "^5.4.0",
     "magic-string": "0.30.21",
     "unplugin": "^3.3.0"
   },

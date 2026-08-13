@@ -1,3 +1,4 @@
+import { createFilter } from '@rollup/pluginutils'
 import { createUnplugin } from 'unplugin'
 import type { UnpluginInstance } from 'unplugin'
 import { resolveOptions } from './core/options'
@@ -10,10 +11,31 @@ import type { Options } from './types'
 export const StripAttrs: UnpluginInstance<Options | undefined, false> =
   createUnplugin((rawOptions = {}) => {
     const options = resolveOptions(rawOptions)
+    const isIncluded = createFilter(options.include, options.exclude)
 
     return {
       name: 'unplugin-strip-attrs',
       enforce: options.enforce,
+
+      vite: {
+        /**
+         * Removes configured attributes from Vite HTML entry files.
+         *
+         * @param html HTML source text.
+         * @param ctx Vite HTML transformation context.
+         * @returns Transformed HTML, or `undefined` when unchanged or excluded.
+         */
+        transformIndexHtml(html, ctx) {
+          const id = ctx.filename || ctx.path || 'index.html'
+          if (!isIncluded(id)) {
+            return
+          }
+
+          const result = stripAttrs(html, id, options)
+
+          return result.changed ? result.code : undefined
+        },
+      },
 
       transform: {
         filter: {

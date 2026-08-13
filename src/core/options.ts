@@ -13,7 +13,7 @@ export function resolveOptions(options: Options): OptionsResolved {
       /\.(?:[cm]?[jt]sx|vue|svelte|html|astro|mdx)$/iu,
     ],
     exclude: options.exclude || [/\.d\.ts$/u],
-    enforce: options.enforce || 'post',
+    enforce: options.enforce || 'pre',
     attrs: options.attrs || ['data-testid', 'data-cy'],
     keepAttrs: options.keepAttrs || [],
     keepValues: options.keepValues || [],

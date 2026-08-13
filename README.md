@@ -190,7 +190,7 @@ export interface Options {
 
 ```ts
 {
-  enforce: 'post',
+  enforce: 'pre',
   include: [/\.(?:[cm]?[jt]sx|vue|svelte|html|astro|mdx)$/i],
   exclude: [/\.d\.ts$/],
   attrs: [

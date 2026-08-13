@@ -12,7 +12,7 @@ describe('options behavior', () => {
   it('resolves include/exclude/enforce/root defaults', () => {
     const options = resolveOptions({})
 
-    expect(options.enforce).toBe('post')
+    expect(options.enforce).toBe('pre')
     expect(options.include).toStrictEqual([
       /\.(?:[cm]?[jt]sx|vue|svelte|html|astro|mdx)$/iu,
     ])
