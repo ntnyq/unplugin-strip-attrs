@@ -187,6 +187,7 @@ export interface Options {
   // Whether attribute matching is case-sensitive
   caseSensitive?: boolean
 
+  // Deprecated: currently has no effect
   root?: string
 }
 ```

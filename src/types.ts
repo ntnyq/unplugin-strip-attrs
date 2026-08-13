@@ -100,7 +100,9 @@ export interface Options {
   caseSensitive?: boolean
 
   /**
-   * Project root used for path resolution.
+   * Reserved project root option.
+   *
+   * @deprecated This option has no effect and will be removed in a future release.
    */
   root?: string
 }
