@@ -23,6 +23,8 @@ yarn add unplugin-strip-attrs -D
 pnpm add unplugin-strip-attrs -D
 ```
 
+> This package is ESM-only. CommonJS (`require`) is not supported.
+
 ## Usage
 
 <details>
@@ -92,9 +94,10 @@ export default defineConfig({
 ```ts
 // esbuild.config.js
 import { build } from 'esbuild'
+import StripAttrs from 'unplugin-strip-attrs/esbuild'
 
 build({
-  plugins: [require('unplugin-strip-attrs/esbuild')()],
+  plugins: [StripAttrs()],
 })
 ```
 
@@ -105,8 +108,10 @@ build({
 
 ```ts
 // webpack.config.js
-module.exports = {
-  plugins: [require('unplugin-strip-attrs/webpack')()],
+import StripAttrs from 'unplugin-strip-attrs/webpack'
+
+export default {
+  plugins: [StripAttrs()],
 }
 ```
 

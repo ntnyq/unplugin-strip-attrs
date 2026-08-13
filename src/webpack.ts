@@ -12,8 +12,10 @@ import { StripAttrs } from '.'
  * @example
  * ```ts
  * // webpack.config.js
- * module.exports = {
- *  plugins: [require('unplugin-strip-attrs/webpack')()],
+ * import StripAttrs from 'unplugin-strip-attrs/webpack'
+ *
+ * export default {
+ *  plugins: [StripAttrs()],
  * }
  * ```
  */

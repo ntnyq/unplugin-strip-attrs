@@ -13,9 +13,10 @@ import { StripAttrs } from '.'
  * ```ts
  * // esbuild.config.js
  * import { build } from 'esbuild'
+ * import StripAttrs from 'unplugin-strip-attrs/esbuild'
  *
  * build({
- *   plugins: [require('unplugin-strip-attrs/esbuild')()],
+ *   plugins: [StripAttrs()],
  * })
  * ```
  */
