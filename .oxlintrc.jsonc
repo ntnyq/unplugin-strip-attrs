@@ -25,7 +25,6 @@
     "no-undefined": "off",
     "no-plusplus": "off",
     "no-implicit-coercion": "off",
-    "one-var": "off",
     "require-await": "off",
     "sort-imports": "off",
     "sort-keys": "off",
@@ -80,6 +79,7 @@
         "detectObjects": false,
       },
     ],
+    "one-var": ["warn", "never"],
   },
   "overrides": [
     {

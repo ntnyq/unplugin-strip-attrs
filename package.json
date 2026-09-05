@@ -97,24 +97,24 @@
   },
   "devDependencies": {
     "@farmfe/core": "^1.7.11",
-    "@rspack/cli": "^2.1.10",
-    "@types/node": "^26.2.0",
-    "bumpp": "^12.2.1",
+    "@rspack/cli": "^2.2.2",
+    "@types/node": "^26.4.1",
+    "bumpp": "^12.3.0",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
     "npm-run-all2": "^9.0.3",
-    "oxfmt": "^0.63.0",
-    "oxlint": "^1.78.0",
-    "rolldown": "^1.2.4",
-    "rollup": "^4.62.4",
+    "oxfmt": "^0.66.0",
+    "oxlint": "^1.81.0",
+    "rolldown": "^1.2.7",
+    "rollup": "^4.63.1",
     "tinyglobby": "^0.2.17",
-    "tsdown": "^0.22.14",
-    "tsx": "^4.23.12",
+    "tsdown": "^0.23.0",
+    "tsx": "^4.23.13",
     "typescript": "^7.0.2",
     "unloader": "^0.10.1",
-    "vite": "^8.2.1",
-    "vitest": "^4.1.10",
-    "webpack": "^5.109.2"
+    "vite": "^8.2.2",
+    "vitest": "^5.0.0",
+    "webpack": "^5.110.3"
   },
   "nano-staged": {
     "*.{js,ts,mjs,tsx,vue}": "oxlint --fix",
@@ -123,5 +123,5 @@
   "engines": {
     "node": ">=22.13.0 || >=24"
   },
-  "packageManager": "pnpm@11.21.0"
+  "packageManager": "pnpm@11.25.0"
 }

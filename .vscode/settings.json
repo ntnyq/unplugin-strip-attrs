@@ -20,6 +20,7 @@
     "javascriptreact",
     "typescriptreact"
   ],
+  "js/ts.experimental.useTsgo": true,
   "cSpell.useGitignore": true,
   "cSpell.words": [
     "antfu",
