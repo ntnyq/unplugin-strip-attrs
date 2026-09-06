@@ -1,4 +1,6 @@
 import type { QuoteChar } from '../types'
+import { isIdentifierChar, isTagNameStartChar } from './pattern'
+import { isGenericParameterTag } from './typescript'
 import { readBracedEnd, readJavaScriptTokenEnd } from './value'
 
 export interface SourceRange {
@@ -18,16 +20,6 @@ function getCleanId(id: string): string {
 }
 
 /**
- * Reports whether a character can be part of a JavaScript identifier.
- *
- * @param char Character to inspect.
- * @returns Whether the character is identifier-like.
- */
-function isWordChar(char: string | undefined): boolean {
-  return !!char && /[\w$]/u.test(char)
-}
-
-/**
  * Heuristically determines whether a less-than sign starts JSX.
  *
  * @param code Full source text.
@@ -41,16 +33,16 @@ function isPossibleJsxStart(
   jsxDepth: number,
 ): boolean {
   const next = code[start + 1]
-  if (!/[A-Za-z/>]/u.test(next || '')) {
+  if (!isTagNameStartChar(next) && next !== '/' && next !== '>') {
     return false
   }
 
-  if (jsxDepth > 0 || !isWordChar(code[start - 1])) {
+  if (jsxDepth > 0 || !isIdentifierChar(code[start - 1])) {
     return true
   }
 
   let wordStart = start - 1
-  while (wordStart >= 0 && isWordChar(code[wordStart])) {
+  while (wordStart >= 0 && isIdentifierChar(code[wordStart])) {
     wordStart -= 1
   }
 
@@ -113,34 +105,73 @@ function getJsxDepthDelta(tag: string): number {
   return 1
 }
 
+interface TemplateProtectedResult {
+  end: number
+  ranges: SourceRange[]
+}
+
+interface TemplateProtectedContext {
+  code: string
+  collectProtectedRanges: (
+    code: string,
+    start: number,
+    limit: number,
+  ) => SourceRange[]
+  limit: number
+  start: number
+}
+
 /**
- * Distinguishes a TypeScript generic parameter list from a JSX tag.
+ * Collects protected quasi ranges while leaving template substitutions scannable.
  *
- * @param code Full source text.
- * @param tag Candidate tag text.
- * @param tagEnd Index immediately after the candidate.
- * @returns Whether the candidate is a generic parameter list.
+ * @param context Template scan context.
+ * @returns Template end and protected quasi ranges.
  */
-function isGenericParameterTag(
-  code: string,
-  tag: string,
-  tagEnd: number,
-): boolean {
-  let nextIndex = tagEnd
-  while (nextIndex < code.length && /\s/u.test(code[nextIndex])) {
-    nextIndex += 1
+function getTemplateProtectedRanges(
+  context: TemplateProtectedContext,
+): TemplateProtectedResult {
+  const { code, collectProtectedRanges, limit, start } = context
+  const ranges: SourceRange[] = []
+  let protectedStart = start
+  let i = start + 1
+  let escaped = false
+
+  while (i < limit) {
+    const ch = code[i]
+    if (escaped) {
+      escaped = false
+      i += 1
+    } else if (ch === '\\') {
+      escaped = true
+      i += 1
+    } else if (ch === '`') {
+      ranges.push({ end: i + 1, start: protectedStart })
+      return { end: i + 1, ranges }
+    } else if (ch === '$' && code[i + 1] === '{') {
+      ranges.push({ end: i + 2, start: protectedStart })
+      const expressionEnd = Math.min(readBracedEnd(code, i + 1), limit)
+      const hasClosingBrace = code[expressionEnd - 1] === '}'
+      ranges.push(
+        ...collectProtectedRanges(
+          code,
+          i + 2,
+          hasClosingBrace ? expressionEnd - 1 : expressionEnd,
+        ),
+      )
+
+      if (!hasClosingBrace) {
+        return { end: expressionEnd, ranges }
+      }
+
+      protectedStart = expressionEnd - 1
+      i = expressionEnd
+    } else {
+      i += 1
+    }
   }
 
-  if (code[nextIndex] !== '(') {
-    return false
-  }
-
-  const parameters = tag.slice(1, -1).trim()
-  return (
-    parameters.endsWith(',') ||
-    /\bextends\b/u.test(parameters) ||
-    /^[A-Z]$/u.test(parameters)
-  )
+  ranges.push({ end: limit, start: protectedStart })
+  return { end: limit, ranges }
 }
 
 /**
@@ -169,7 +200,7 @@ export function getJavaScriptProtectedRanges(
       if (tagEnd > i + 1) {
         const tag = code.slice(i, tagEnd)
         const depthDelta =
-          jsxDepth === 0 && isGenericParameterTag(code, tag, tagEnd)
+          jsxDepth === 0 && isGenericParameterTag(code, tagEnd)
             ? 0
             : getJsxDepthDelta(tag)
         jsxDepth = Math.max(0, jsxDepth + depthDelta)
@@ -188,10 +219,21 @@ export function getJavaScriptProtectedRanges(
         nextIndex = expressionEnd
       }
     } else {
-      const tokenEnd = readJavaScriptTokenEnd(code, i)
-      if (tokenEnd !== undefined && tokenEnd > i + 1) {
-        ranges.push({ end: tokenEnd, start: i })
-        nextIndex = tokenEnd
+      if (ch === '`') {
+        const template = getTemplateProtectedRanges({
+          code,
+          collectProtectedRanges: getJavaScriptProtectedRanges,
+          limit,
+          start: i,
+        })
+        ranges.push(...template.ranges)
+        nextIndex = template.end
+      } else {
+        const tokenEnd = readJavaScriptTokenEnd(code, i)
+        if (tokenEnd !== undefined && tokenEnd > i + 1) {
+          ranges.push({ end: tokenEnd, start: i })
+          nextIndex = tokenEnd
+        }
       }
     }
 

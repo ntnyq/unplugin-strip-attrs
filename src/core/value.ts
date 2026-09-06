@@ -1,4 +1,5 @@
 import type { QuoteChar } from '../types'
+import { canStartRegex } from './javascript-context'
 
 /**
  * Advances the cursor over whitespace.
@@ -41,31 +42,35 @@ function readQuoted(input: string, start: number): number {
 }
 
 /**
- * Determines whether a slash can start a JavaScript regular expression.
+ * Reads a JavaScript template literal, including nested substitutions.
  *
  * @param input Full JavaScript source text.
- * @param start Index of the slash character.
- * @returns Whether the slash can begin a regular-expression literal.
+ * @param start Index of the opening backtick.
+ * @returns Index after the template literal.
  */
-function canStartRegex(input: string, start: number): boolean {
-  let i = start - 1
-  while (i >= 0 && /\s/u.test(input[i])) {
-    i -= 1
+function readTemplate(input: string, start: number): number {
+  let i = start + 1
+  let escaped = false
+
+  while (i < input.length) {
+    const ch = input[i]
+    if (escaped) {
+      escaped = false
+      i += 1
+    } else if (ch === '\\') {
+      escaped = true
+      i += 1
+    } else if (ch === '`') {
+      return i + 1
+    } else if (ch === '$' && input[i + 1] === '{') {
+      // oxlint-disable-next-line no-use-before-define -- Template and expression readers are mutually recursive.
+      i = readBracedEnd(input, i + 1)
+    } else {
+      i += 1
+    }
   }
 
-  if (i < 0 || /[!%&(*+,/:;<=>?[^{|~-]/u.test(input[i])) {
-    return true
-  }
-
-  const wordEnd = i + 1
-  while (i >= 0 && /[\w$]/u.test(input[i])) {
-    i -= 1
-  }
-
-  const previousWord = input.slice(i + 1, wordEnd)
-  return /^(?:await|case|delete|in|instanceof|new|of|return|throw|typeof|void|yield)$/u.test(
-    previousWord,
-  )
+  return i
 }
 
 /**
@@ -117,8 +122,12 @@ export function readJavaScriptTokenEnd(
   start: number,
 ): number | undefined {
   const ch = input[start]
-  if (ch === '"' || ch === "'" || ch === '`') {
+  if (ch === '"' || ch === "'") {
     return readQuoted(input, start)
+  }
+
+  if (ch === '`') {
+    return readTemplate(input, start)
   }
 
   if (ch === '/' && input[start + 1] === '/') {
@@ -158,9 +167,11 @@ export function readBracedEnd(input: string, start: number): number {
         quote = ''
       }
       escaped = !escaped && ch === '\\'
-    } else if (ch === '"' || ch === "'" || ch === '`') {
+    } else if (ch === '"' || ch === "'") {
       quote = ch
       escaped = false
+    } else if (ch === '`') {
+      nextIndex = readTemplate(input, i)
     } else if (ch === '/') {
       const tokenEnd = readJavaScriptTokenEnd(input, i)
       if (tokenEnd !== undefined) {

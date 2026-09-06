@@ -1,11 +1,15 @@
-import type { OptionsResolved, RemoveAttrContext, StripResult } from '../types'
-import { matchesPattern, normalizeAttrName } from './pattern'
-import { parseAttrValue, readValueEnd, skipWhitespace } from './value'
+import type { OptionsResolved, RemoveAttrContext } from '../types'
+import { isTagNameChar, matchesPattern, normalizeAttrName } from './pattern'
+import {
+  parseAttrValue,
+  readBracedEnd,
+  readValueEnd,
+  skipWhitespace,
+} from './value'
 
 interface AttrToken {
-  leadingWs: string
+  expressionRange: SourceRange | undefined
   name: string
-  source: string
   value: string | undefined
 }
 
@@ -14,13 +18,16 @@ interface SourceRange {
   start: number
 }
 
-interface TagStripResult extends StripResult {
+interface TagStripResult {
+  changed: boolean
+  expressionRanges: SourceRange[]
   removedRanges: SourceRange[]
 }
 
 type TagPart =
-  | { type: 'end'; text: string; next: number }
-  | { type: 'raw'; text: string; next: number }
+  | { type: 'end'; next: number }
+  | { type: 'expression'; range: SourceRange; next: number }
+  | { type: 'raw'; next: number }
   | { type: 'attr'; token: AttrToken; next: number }
 
 /**
@@ -40,7 +47,7 @@ function shouldSkipTag(
   }
 
   const start = i
-  while (i < tag.length && /[A-Za-z0-9_:.-]/u.test(tag[i])) {
+  while (i < tag.length && isTagNameChar(tag[i])) {
     i += 1
   }
 
@@ -65,14 +72,22 @@ function shouldSkipTag(
  */
 function readTagPart(tag: string, start: number): TagPart {
   const wsEnd = skipWhitespace(tag, start)
-  const ws = tag.slice(start, wsEnd)
 
   if (tag[wsEnd] === '>') {
-    return { type: 'end', text: `${ws}>`, next: wsEnd + 1 }
+    return { type: 'end', next: wsEnd + 1 }
   }
 
   if (tag[wsEnd] === '/' && tag[wsEnd + 1] === '>') {
-    return { type: 'end', text: `${ws}/>`, next: wsEnd + 2 }
+    return { type: 'end', next: wsEnd + 2 }
+  }
+
+  if (tag[wsEnd] === '{') {
+    const next = readBracedEnd(tag, wsEnd)
+    return {
+      type: 'expression',
+      range: { end: next, start: wsEnd },
+      next,
+    }
   }
 
   let i = wsEnd
@@ -82,17 +97,22 @@ function readTagPart(tag: string, start: number): TagPart {
   }
 
   if (nameStart === i) {
-    return { type: 'raw', text: `${ws}${tag[i] ?? ''}`, next: i + 1 }
+    return { type: 'raw', next: i + 1 }
   }
 
   const rawName = tag.slice(nameStart, i)
   const afterName = i
+  let expressionRange: SourceRange | undefined = undefined
   i = skipWhitespace(tag, i)
 
   if (tag[i] === '=') {
     i += 1
     i = skipWhitespace(tag, i)
+    const valueStart = i
     i = readValueEnd(tag, i)
+    if (tag[valueStart] === '{') {
+      expressionRange = { end: i, start: valueStart }
+    }
   }
 
   const rawValuePart = tag.slice(afterName, i)
@@ -100,9 +120,8 @@ function readTagPart(tag: string, start: number): TagPart {
   return {
     type: 'attr',
     token: {
-      leadingWs: ws,
+      expressionRange,
       name: normalizeAttrName(rawName),
-      source: `${rawName}${rawValuePart}`,
       value: parseAttrValue(rawValuePart),
     },
     next: i,
@@ -160,12 +179,12 @@ export function cleanTag(
 ): TagStripResult {
   const meta = shouldSkipTag(tag, options)
   if (meta.skip) {
-    return { code: tag, changed: false, removedRanges: [] }
+    return { changed: false, expressionRanges: [], removedRanges: [] }
   }
 
   let i = meta.index
-  let out = tag.slice(0, i)
   let changed = false
+  const expressionRanges: SourceRange[] = []
   const removedRanges: SourceRange[] = []
 
   while (i < tag.length) {
@@ -174,24 +193,22 @@ export function cleanTag(
     i = part.next
 
     if (part.type === 'end') {
-      out += part.text
       break
-    } else if (part.type === 'raw') {
-      out += part.text
-    } else {
+    } else if (part.type === 'expression') {
+      expressionRanges.push(part.range)
+    } else if (part.type === 'attr') {
       const canRemove = options.attrs.some(pattern =>
         matchesPattern(part.token.name, pattern, options.caseSensitive),
       )
 
-      const shouldKeep = shouldKeepAttr(part.token, id, options)
-      if (!canRemove || shouldKeep) {
-        out += part.token.leadingWs + part.token.source
-      } else {
+      if (canRemove && !shouldKeepAttr(part.token, id, options)) {
         changed = true
         removedRanges.push({ end: part.next, start: partStart })
+      } else if (part.token.expressionRange) {
+        expressionRanges.push(part.token.expressionRange)
       }
     }
   }
 
-  return { code: out, changed, removedRanges }
+  return { changed, expressionRanges, removedRanges }
 }

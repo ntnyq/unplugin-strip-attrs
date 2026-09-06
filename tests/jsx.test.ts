@@ -91,6 +91,73 @@ export function View(){return <div data-testid="drop" />}
     expect(result.code).toContain('return <div />')
   })
 
+  it('strips JSX nested inside retained attribute expressions', () => {
+    const options = resolveOptions({})
+    const input = `const view = (
+  <Component
+    fallback={<div data-testid="inner" />}
+    render={() => <span data-cy="nested" />}
+    data-testid="outer"
+  />
+)`
+
+    const result = stripAttrs(input, 'NestedAttributes.tsx', options)
+
+    expect(result.code).toContain('fallback={<div />}')
+    expect(result.code).toContain('render={() => <span />}')
+    expect(result.code).not.toContain('data-testid')
+    expect(result.code).not.toContain('data-cy')
+  })
+
+  it('distinguishes generic arrows from JSX', () => {
+    const options = resolveOptions({})
+    const input = `
+const pair = <T, U>(left: T, right: U) => [left, right]
+const identity = <T = unknown>(value: T) => value
+const example = '<div data-testid="keep-string"></div>'
+export function View(){return <main data-testid="drop" />}
+`
+
+    const result = stripAttrs(input, 'Generics.tsx', options)
+
+    expect(result.code).toContain(`'<div data-testid="keep-string"></div>'`)
+    expect(result.code).toContain('return <main />')
+  })
+
+  it('scans template expressions without changing template text', () => {
+    const options = resolveOptions({})
+    const input = `const view = \`\${condition ? \`<div data-testid="keep"></div>\` : <span data-testid="drop" />}\``
+
+    const result = stripAttrs(input, 'Template.tsx', options)
+
+    expect(result.code).toContain('`<div data-testid="keep"></div>`')
+    expect(result.code).toContain(': <span />')
+  })
+
+  it('preserves regex literals after statement blocks', () => {
+    const options = resolveOptions({})
+    const input = `
+if (enabled) {}
+/<div data-testid="keep-regex">/.test(value)
+const view = <main data-testid="drop" />
+`
+
+    const result = stripAttrs(input, 'RegexAfterBlock.tsx', options)
+
+    expect(result.code).toContain('/<div data-testid="keep-regex">/')
+    expect(result.code).toContain('const view = <main />')
+  })
+
+  it('supports dollar-prefixed and Unicode JSX identifiers', () => {
+    const options = resolveOptions({})
+    const input =
+      'const view = <><$Box data-testid="drop" /><Ü data-cy="drop" /></>'
+
+    const result = stripAttrs(input, 'Identifiers.tsx', options)
+
+    expect(result.code).toBe('const view = <><$Box /><Ü /></>')
+  })
+
   registerOptionMatrixTests('jsx', 'jsx', {
     attrsInput:
       '<div data-qa="x" data-e2e-id="abc" data-testid="keep" data-cy="keep" />',

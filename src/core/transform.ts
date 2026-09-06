@@ -1,22 +1,15 @@
 import MagicString from 'magic-string'
 import type { OptionsResolved, QuoteChar, StripResult } from '../types'
-import { getTagName } from './pattern'
+import { isIdentifierChar, isTagNameStartChar } from './pattern'
 import { getProtectedRanges, isJsxModule } from './protected'
+import { getNextIndexAfterRawText } from './raw-text'
 import { cleanTag } from './tag'
 import { readBracedEnd } from './value'
 
 const COMMENT_OPEN = '<!--'
 const COMMENT_CLOSE = '-->'
-
-/**
- * Reports whether the character is part of an identifier.
- *
- * @param char Character to inspect.
- * @returns Whether the character is identifier-like.
- */
-function isWordChar(char: string | undefined): boolean {
-  return !!char && /[\w$]/u.test(char)
-}
+const CDATA_OPEN = '<![CDATA['
+const CDATA_CLOSE = ']]>'
 
 /**
  * Heuristic check for whether `<` likely starts a real tag.
@@ -33,8 +26,8 @@ function isLikelyTagStart(
 ): boolean {
   const prev = code[start - 1]
   const next = code[start + 1]
-  const possibleTag = /[A-Za-z!/]/u.test(next || '')
-  if (!possibleTag || !isWordChar(prev)) {
+  const possibleTag = isTagNameStartChar(next) || next === '!' || next === '/'
+  if (!possibleTag || !isIdentifierChar(prev)) {
     return possibleTag
   }
 
@@ -43,7 +36,7 @@ function isLikelyTagStart(
   }
 
   let wordStart = start - 1
-  while (wordStart >= 0 && isWordChar(code[wordStart])) {
+  while (wordStart >= 0 && isIdentifierChar(code[wordStart])) {
     wordStart -= 1
   }
 
@@ -63,83 +56,6 @@ function readCommentEnd(code: string, start: number): number {
     return -1
   }
   return code.indexOf(COMMENT_CLOSE, start + COMMENT_OPEN.length)
-}
-
-/**
- * Determines if a parsed tag is an opening `script` or `style` tag.
- *
- * @param tag Full tag literal.
- * @param tagName Parsed tag name.
- * @returns Whether the tag opens a raw-text block.
- */
-function isRawTextOpenTag(tag: string, tagName: string | undefined): boolean {
-  if (!tagName || (tagName !== 'script' && tagName !== 'style')) {
-    return false
-  }
-
-  const isClosingTag = /^<\s*\//u.test(tag)
-  const isSelfClosing = /\/\s*>$/u.test(tag)
-  return !isClosingTag && !isSelfClosing
-}
-
-/**
- * Finds the matching raw-text closing tag index.
- *
- * @param code Full source text.
- * @param from Start index for searching.
- * @param tagName Tag name to close.
- * @returns Closing tag start index or `-1`.
- */
-function findRawTextCloseStart(
-  code: string,
-  from: number,
-  tagName: string,
-): number {
-  const lower = code.toLowerCase()
-  const closePrefix = `</${tagName}`
-  let searchStart = from
-
-  while (searchStart < code.length) {
-    const closeStart = lower.indexOf(closePrefix, searchStart)
-    if (closeStart === -1) {
-      return -1
-    }
-
-    const boundary = code[closeStart + closePrefix.length]
-    if (boundary === '>' || boundary === '/' || /\s/u.test(boundary || '')) {
-      return closeStart
-    }
-
-    searchStart = closeStart + closePrefix.length
-  }
-
-  return -1
-}
-
-/**
- * Advances index after handling raw text content inside `script`/`style` tags.
- *
- * @param code Full source text.
- * @param end End index of current opening tag.
- * @param tag Full tag literal.
- * @returns Next source cursor.
- */
-function getNextIndexAfterRawText(
-  code: string,
-  end: number,
-  tag: string,
-): number {
-  const tagName = getTagName(tag)
-  if (!tagName || !isRawTextOpenTag(tag, tagName)) {
-    return end + 1
-  }
-
-  const closeStart = findRawTextCloseStart(code, end + 1, tagName)
-  if (closeStart === -1) {
-    return code.length
-  }
-
-  return closeStart
 }
 
 /**
@@ -187,6 +103,7 @@ interface TagTransformResult {
 
 interface TagTransformContext {
   transformed: MagicString
+  transformExpression: (expression: string) => StripResult
   code: string
   start: number
   id: string
@@ -200,7 +117,7 @@ interface TagTransformContext {
  * @returns Whether the tag changed and the next source cursor.
  */
 function transformTagAt(context: TagTransformContext): TagTransformResult {
-  const { code, id, options, start, transformed } = context
+  const { code, id, options, start, transformed, transformExpression } = context
   const end = findTagEnd(code, start)
   if (end === -1) {
     return { changed: false, nextIndex: code.length }
@@ -212,9 +129,21 @@ function transformTagAt(context: TagTransformContext): TagTransformResult {
     transformed.remove(start + range.start, start + range.end)
   }
 
+  let { changed } = cleaned
+  for (const range of cleaned.expressionRanges) {
+    const expressionStart = start + range.start
+    const expressionEnd = start + range.end
+    const expression = code.slice(expressionStart, expressionEnd)
+    const nested = transformExpression(expression)
+    if (nested.changed) {
+      transformed.overwrite(expressionStart, expressionEnd, nested.code)
+      changed = true
+    }
+  }
+
   return {
-    changed: cleaned.changed,
-    nextIndex: getNextIndexAfterRawText(code, end, tag),
+    changed,
+    nextIndex: getNextIndexAfterRawText({ code, end, id, tag }),
   }
 }
 
@@ -259,27 +188,29 @@ export function stripAttrs(
       start < protectedRange.end
     ) {
       i = protectedRange.end
+    } else if (code.startsWith(COMMENT_OPEN, start)) {
+      const commentEnd = readCommentEnd(code, start)
+      i = commentEnd === -1 ? code.length : commentEnd + COMMENT_CLOSE.length
+    } else if (code.startsWith(CDATA_OPEN, start)) {
+      const cdataEnd = code.indexOf(CDATA_CLOSE, start + CDATA_OPEN.length)
+      i = cdataEnd === -1 ? code.length : cdataEnd + CDATA_CLOSE.length
     } else {
-      const isComment = code.startsWith(COMMENT_OPEN, start)
-      if (isComment) {
-        const commentEnd = readCommentEnd(code, start)
-        i = commentEnd === -1 ? code.length : commentEnd + COMMENT_CLOSE.length
-      } else {
-        const likelyTagStart = isLikelyTagStart(code, start, isJsx)
-        if (likelyTagStart) {
-          const result = transformTagAt({
-            code,
-            id,
-            options,
-            start,
-            transformed,
-          })
+      const likelyTagStart = isLikelyTagStart(code, start, isJsx)
+      if (likelyTagStart) {
+        const result = transformTagAt({
+          code,
+          id,
+          options,
+          start,
+          transformed,
+          transformExpression: expression =>
+            stripAttrs(expression, id, options),
+        })
 
-          changed ||= result.changed
-          i = result.nextIndex
-        } else {
-          i = start + 1
-        }
+        changed ||= result.changed
+        i = result.nextIndex
+      } else {
+        i = start + 1
       }
     }
   }

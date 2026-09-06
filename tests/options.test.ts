@@ -110,6 +110,25 @@ describe('options behavior', () => {
     expect(result.code).not.toContain('data-testid=')
   })
 
+  it('runs keepAttrs callbacks only for removable attributes', () => {
+    const seen: string[] = []
+    const options = resolveOptions({
+      keepAttrs: [
+        ctx => {
+          seen.push(ctx.attrName)
+          return false
+        },
+      ],
+    })
+
+    const input =
+      '<div class="card" data-testid="drop" aria-label="Card"></div>'
+    const result = stripAttrs(input, 'KeepCallback.tsx', options)
+
+    expect(seen).toStrictEqual(['data-testid'])
+    expect(result.code).toBe('<div class="card" aria-label="Card"></div>')
+  })
+
   it('supports ignoreTagNames string and regex patterns', () => {
     const options = resolveOptions({
       ignoreTagNames: ['section', /^Custom/u],

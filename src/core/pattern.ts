@@ -8,6 +8,41 @@ const BIND_PREFIX_LEN = BIND_PREFIX.length
 const COLON_PREFIX_LEN = COLON_PREFIX.length
 
 /**
+ * Reports whether a character can continue a JavaScript identifier.
+ *
+ * @param char Character to inspect.
+ * @returns Whether the character is identifier-like.
+ */
+export function isIdentifierChar(char: string | undefined): boolean {
+  return (
+    !!char &&
+    (/\p{ID_Continue}|\$/u.test(char) ||
+      char === '\u{200C}' ||
+      char === '\u{200D}')
+  )
+}
+
+/**
+ * Reports whether a character can start a JSX tag name.
+ *
+ * @param char Character to inspect.
+ * @returns Whether the character can start a tag name.
+ */
+export function isTagNameStartChar(char: string | undefined): boolean {
+  return !!char && /[\p{ID_Start}_$]/u.test(char)
+}
+
+/**
+ * Reports whether a character can continue a template tag name.
+ *
+ * @param char Character to inspect.
+ * @returns Whether the character can continue a tag name.
+ */
+export function isTagNameChar(char: string | undefined): boolean {
+  return isIdentifierChar(char) || (!!char && /[:.-]/u.test(char))
+}
+
+/**
  * Normalizes framework-specific binding prefixes to a plain attribute name.
  *
  * @param name Raw attribute name from source code.
@@ -71,7 +106,7 @@ export function getTagName(tag: string): string | undefined {
   }
 
   const start = i
-  while (i < tag.length && /[A-Za-z0-9_:.-]/u.test(tag[i])) {
+  while (i < tag.length && isTagNameChar(tag[i])) {
     i += 1
   }
 

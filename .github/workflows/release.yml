@@ -24,7 +24,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run release:check
-      - run: pnpm dlx changelogithub
+      - run: pnpm exec changelogithub
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
       - run: npm install -g npm@latest

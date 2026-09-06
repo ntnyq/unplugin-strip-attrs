@@ -59,6 +59,30 @@ const example = '</scripture><div data-testid="keep-string"></div>'
     })
   })
 
+  it('preserves HTML text-only element contents', () => {
+    const options = resolveOptions({})
+    const input =
+      '<textarea><div data-testid="keep-textarea"></div></textarea><title><span data-cy="keep-title"></span></title><main data-testid="drop"></main>'
+
+    const result = stripAttrs(input, 'text-elements.html', options)
+
+    expect(result.code).toBe(
+      '<textarea><div data-testid="keep-textarea"></div></textarea><title><span data-cy="keep-title"></span></title><main></main>',
+    )
+  })
+
+  it('preserves CDATA contents', () => {
+    const options = resolveOptions({})
+    const input =
+      '<svg><![CDATA[<div data-testid="keep"></div><span data-cy="keep"></span>]]></svg><main data-testid="drop"></main>'
+
+    const result = stripAttrs(input, 'cdata.html', options)
+
+    expect(result.code).toBe(
+      '<svg><![CDATA[<div data-testid="keep"></div><span data-cy="keep"></span>]]></svg><main></main>',
+    )
+  })
+
   registerOptionMatrixTests('html', 'html', {
     attrsInput:
       '<div data-qa="x" data-e2e-id="abc" data-testid="keep" data-cy="keep"></div>',

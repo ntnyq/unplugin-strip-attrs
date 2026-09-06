@@ -30,6 +30,7 @@
     "esbuild",
     "farmfe",
     "lcov",
+    "noembed",
     "oxfmt",
     "oxlint",
     "pnpm",
