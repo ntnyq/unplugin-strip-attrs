@@ -3,6 +3,7 @@
   "version": "0.3.1",
   "description": "Strip test-related attributes like data-testid and data-cy from JSX, Vue, Svelte, and HTML at build time.",
   "keywords": [
+    "bun-plugin",
     "data-cy",
     "data-testid",
     "esbuild-plugin",
@@ -42,6 +43,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.mts",
+      "import": "./dist/bun.mjs"
     },
     "./esbuild": {
       "types": "./dist/esbuild.d.mts",
@@ -99,6 +104,7 @@
     "@farmfe/core": "^2.0.2",
     "@ntnyq/linter-rules": "^0.2.0",
     "@rspack/cli": "^2.3.7",
+    "@types/bun": "^1.5.0",
     "@types/node": "^26.6.12",
     "bumpp": "^12.3.0",
     "changelogithub": "^15.0.5",

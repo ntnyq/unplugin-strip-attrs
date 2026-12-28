@@ -1,5 +1,24 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import bun from '../src/bun'
 import stripAttrsPlugin from '../src/rollup'
+
+describe('Bun adapter', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('creates a Bun build plugin', () => {
+    vi.stubGlobal('Bun', {
+      version: '1.2.22',
+      semver: { satisfies: () => true },
+    })
+
+    expect(bun()).toMatchObject({
+      name: 'unplugin-strip-attrs',
+      setup: expect.any(Function) as unknown,
+    })
+  })
+})
 
 describe('plugin transform result', () => {
   it('returns a source map for changed modules', async () => {

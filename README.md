@@ -104,6 +104,24 @@ build({
 <br></details>
 
 <details>
+<summary>Bun</summary><br>
+
+Requires Bun 1.2.22 or later.
+
+```ts
+// build.ts
+import StripAttrs from 'unplugin-strip-attrs/bun'
+
+await Bun.build({
+  entrypoints: ['./src/index.tsx'],
+  outdir: './dist',
+  plugins: [StripAttrs()],
+})
+```
+
+<br></details>
+
+<details>
 <summary>Webpack</summary><br>
 
 ```ts
