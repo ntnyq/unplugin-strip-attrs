@@ -1,6 +1,6 @@
 {
   "name": "unplugin-strip-attrs",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Strip test-related attributes like data-testid and data-cy from JSX, Vue, Svelte, and HTML at build time.",
   "keywords": [
     "data-cy",
