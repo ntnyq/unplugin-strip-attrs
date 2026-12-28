@@ -44,6 +44,25 @@ const example = '</scripture><div data-testid="keep-string"></div>'
     expect(result.code).toContain('<main></main>')
   })
 
+  it('keeps source offsets across raw-text blocks containing İ', () => {
+    const script = `<script>const tpl = 'İ</ſcript><b data-testid="keep"></b>'</ScRiPt>`
+    const style = `<style>/* İ<i data-testid="keep"></i> */</STYLE >`
+    const input = `İ ${script}<div data-testid="first">İ</div>${style}<p data-testid="last">İ</p>`
+
+    const result = stripAttrs(input, 'unicode.html', resolveOptions({}))
+
+    expect(result.code).toBe(`İ ${script}<div>İ</div>${style}<p>İ</p>`)
+  })
+
+  it('recognizes HTML tags immediately after Unicode text', () => {
+    const script = `<script>const tpl = '<b data-testid="keep"></b>'</script>`
+    const input = `İ${script}İ<p data-testid="drop"></p>`
+
+    expect(stripAttrs(input, 'unicode.html', resolveOptions({})).code).toBe(
+      `İ${script}İ<p></p>`,
+    )
+  })
+
   it('preserves unterminated comments and raw-text blocks', () => {
     const options = resolveOptions({})
     const comment = '<!-- <span>still commented <div data-testid="keep"></div>'

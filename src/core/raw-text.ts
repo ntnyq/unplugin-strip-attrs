@@ -23,7 +23,7 @@ interface RawTextContext {
  * @param id Module id to inspect.
  * @returns Whether the clean id represents an HTML file.
  */
-function isHtmlModule(id: string): boolean {
+export function isHtmlModule(id: string): boolean {
   const [cleanId] = id.split(/[?#]/u, 1)
   return /\.html$/iu.test(cleanId)
 }
@@ -53,22 +53,21 @@ function findRawTextCloseStart(
   from: number,
   tagName: string,
 ): number {
-  const lower = code.toLowerCase()
-  const closePrefix = `</${tagName}`
-  let searchStart = from
-
-  while (searchStart < code.length) {
-    const closeStart = lower.indexOf(closePrefix, searchStart)
-    if (closeStart === -1) {
-      return -1
-    }
-
-    const boundary = code[closeStart + closePrefix.length]
-    if (boundary === '>' || boundary === '/' || /\s/u.test(boundary || '')) {
+  let closeStart = code.indexOf('</', from)
+  while (closeStart !== -1) {
+    const nameStart = closeStart + 2
+    const nameEnd = nameStart + tagName.length
+    const name = code.slice(nameStart, nameEnd)
+    const boundary = code[nameEnd]
+    if (
+      /^[A-Za-z]+$/u.test(name) &&
+      name.toLowerCase() === tagName &&
+      (boundary === '>' || boundary === '/' || /\s/u.test(boundary || ''))
+    ) {
       return closeStart
     }
 
-    searchStart = closeStart + closePrefix.length
+    closeStart = code.indexOf('</', nameStart)
   }
 
   return -1

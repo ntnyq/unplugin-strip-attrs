@@ -2,7 +2,7 @@ import MagicString from 'magic-string'
 import type { OptionsResolved, QuoteChar, StripResult } from '../types'
 import { isIdentifierChar, isTagNameStartChar } from './pattern'
 import { getProtectedRanges, isJsxModule } from './protected'
-import { getNextIndexAfterRawText } from './raw-text'
+import { getNextIndexAfterRawText, isHtmlModule } from './raw-text'
 import { cleanTag } from './tag'
 import { readBracedEnd } from './value'
 
@@ -164,6 +164,7 @@ export function stripAttrs(
   let i = 0
   let changed = false
   let protectedRangeIndex = 0
+  const isHtml = isHtmlModule(id)
   const isJsx = isJsxModule(id)
   const protectedRanges = getProtectedRanges(code, id)
 
@@ -195,7 +196,9 @@ export function stripAttrs(
       const cdataEnd = code.indexOf(CDATA_CLOSE, start + CDATA_OPEN.length)
       i = cdataEnd === -1 ? code.length : cdataEnd + CDATA_CLOSE.length
     } else {
-      const likelyTagStart = isLikelyTagStart(code, start, isJsx)
+      const likelyTagStart =
+        (isHtml && isTagNameStartChar(code[start + 1])) ||
+        isLikelyTagStart(code, start, isJsx)
       if (likelyTagStart) {
         const result = transformTagAt({
           code,
