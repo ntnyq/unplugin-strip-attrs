@@ -8,29 +8,33 @@ export type { SourceRange } from './protected-javascript'
 /**
  * Removes query and hash suffixes from a module id.
  *
- * @param id Module id to normalize.
+ * @param id - Module id to normalize.
  * @returns Module id without query or hash suffixes.
  */
 function getCleanId(id: string): string {
   const [cleanId] = id.split(/[?#]/u, 1)
+
   return cleanId
 }
 
 /**
  * Locates the Astro frontmatter block at the start of a source file.
  *
- * @param code Full Astro source text.
+ * @param code - Full Astro source text.
  * @returns Frontmatter range, or an empty array when none exists.
  */
 function getAstroFrontmatterRange(code: string): SourceRange[] {
   const opening = /^(?:\uFEFF)?---[\t ]*\r?\n/u.exec(code)
+
   if (!opening) {
     return []
   }
 
   const closing = /^---[\t ]*(?:\r?\n|$)/gmu
+
   closing.lastIndex = opening[0].length
   const match = closing.exec(code)
+
   if (!match) {
     return [{ end: code.length, start: 0 }]
   }
@@ -41,7 +45,7 @@ function getAstroFrontmatterRange(code: string): SourceRange[] {
 /**
  * Locates fenced code blocks in MDX source.
  *
- * @param code Full MDX source text.
+ * @param code - Full MDX source text.
  * @returns Ranges occupied by fenced code blocks.
  */
 function getMdxFenceRanges(code: string): SourceRange[] {
@@ -51,7 +55,8 @@ function getMdxFenceRanges(code: string): SourceRange[] {
 
   while (match) {
     const marker = match.groups?.marker
-    if (!marker) {
+
+    if (marker === undefined) {
       break
     }
 
@@ -60,6 +65,7 @@ function getMdxFenceRanges(code: string): SourceRange[] {
       `^ {0,3}${markerChar}{${marker.length},}[\\t ]*(?:\\r?\\n|$)`,
       'gmu',
     )
+
     closing.lastIndex = opening.lastIndex
     const closingMatch = closing.exec(code)
     const end = closingMatch
@@ -77,23 +83,46 @@ function getMdxFenceRanges(code: string): SourceRange[] {
 /**
  * Reads the end of a contiguous backtick marker.
  *
- * @param code Full source text.
- * @param start Index of the first backtick.
+ * @param code - Full source text.
+ * @param start - Index of the first backtick.
  * @returns Index immediately after the backtick run.
  */
 function readBacktickRunEnd(code: string, start: number): number {
   let end = start
+
   while (code[end] === '`') {
     end += 1
   }
+
   return end
+}
+
+/**
+ * Creates a forward-only lookup for nondecreasing source offsets.
+ *
+ * @param ranges - Protected ranges sorted by start offset.
+ * @returns A function returning the exclusive end of the containing range,
+ * or `undefined` outside protected text.
+ */
+export function createRangeScanner(ranges: SourceRange[]) {
+  let index = 0
+
+  return (position: number): number | undefined => {
+    while (index < ranges.length && ranges[index].end <= position) {
+      index += 1
+    }
+
+    const range = ranges.at(index)
+
+    return range && range.start <= position ? range.end : undefined
+  }
 }
 
 /**
  * Locates inline code spans outside fenced MDX code blocks.
  *
- * @param code Full MDX source text.
- * @param fenceRanges Existing fenced code ranges to skip.
+ * @param code - Full MDX source text.
+ * @param fenceRanges - Existing fenced code ranges to skip.
  * @returns Ranges occupied by inline code spans.
  */
 function getMdxInlineCodeRanges(
@@ -101,28 +130,23 @@ function getMdxInlineCodeRanges(
   fenceRanges: SourceRange[],
 ): SourceRange[] {
   const ranges: SourceRange[] = []
-  let fenceIndex = 0
+  const getFenceEnd = createRangeScanner(fenceRanges)
   let i = 0
 
   while (i < code.length) {
-    while (
-      fenceIndex < fenceRanges.length &&
-      fenceRanges[fenceIndex].end <= i
-    ) {
-      fenceIndex += 1
-    }
+    const fenceEnd = getFenceEnd(i)
 
-    const fence = fenceRanges[fenceIndex]
-    if (fence && fence.start <= i && i < fence.end) {
-      i = fence.end
+    if (fenceEnd !== undefined) {
+      i = fenceEnd
     } else if (code[i] === '`') {
       const openingEnd = readBacktickRunEnd(code, i)
       const marker = code.slice(i, openingEnd)
       let closingStart = code.indexOf(marker, openingEnd)
 
       while (
-        closingStart !== -1 &&
-        readBacktickRunEnd(code, closingStart) !== closingStart + marker.length
+        closingStart !== -1
+        && readBacktickRunEnd(code, closingStart)
+          !== closingStart + marker.length
       ) {
         closingStart = code.indexOf(marker, closingStart + marker.length)
       }
@@ -131,6 +155,7 @@ function getMdxInlineCodeRanges(
         i = openingEnd
       } else {
         const end = closingStart + marker.length
+
         ranges.push({ end, start: i })
         i = end
       }
@@ -145,9 +170,9 @@ function getMdxInlineCodeRanges(
 /**
  * Collects protected JavaScript tokens inside template expressions.
  *
- * @param code Full template source text.
- * @param opening Expression opening marker.
- * @param skippedRanges Ranges that must not be scanned for expressions.
+ * @param code - Full template source text.
+ * @param opening - Expression opening marker.
+ * @param skippedRanges - Ranges that must not be scanned for expressions.
  * @returns Protected lexical ranges found inside expressions.
  */
 function getExpressionProtectedRanges(
@@ -157,24 +182,19 @@ function getExpressionProtectedRanges(
 ): SourceRange[] {
   const ranges: SourceRange[] = []
   let i = 0
-  let skippedRangeIndex = 0
+  const getSkippedEnd = createRangeScanner(skippedRanges)
 
   while (i < code.length) {
     const start = code.indexOf(opening, i)
+
     if (start === -1) {
       break
     }
 
-    while (
-      skippedRangeIndex < skippedRanges.length &&
-      skippedRanges[skippedRangeIndex].end <= start
-    ) {
-      skippedRangeIndex += 1
-    }
+    const skippedEnd = getSkippedEnd(start)
 
-    const skippedRange = skippedRanges[skippedRangeIndex]
-    if (skippedRange && skippedRange.start <= start) {
-      i = skippedRange.end
+    if (skippedEnd !== undefined) {
+      i = skippedEnd
     } else {
       const end = readBracedEnd(code, start)
       const closing = '}'.repeat(opening.length)
@@ -198,18 +218,20 @@ function getExpressionProtectedRanges(
 /**
  * Collects source ranges that must not be interpreted as template tags.
  *
- * @param code Full module source text.
- * @param id Module id used to select language-specific protection.
+ * @param code - Full module source text.
+ * @param id - Module id used to select language-specific protection.
  * @returns Sorted protected source ranges.
  */
 export function getProtectedRanges(code: string, id: string): SourceRange[] {
   const cleanId = getCleanId(id)
+
   if (/\.[cm]?[jt]sx$/iu.test(cleanId)) {
     return getJavaScriptProtectedRanges(code)
   }
 
   if (/\.astro$/iu.test(cleanId)) {
     const frontmatterRanges = getAstroFrontmatterRange(code)
+
     return [
       ...frontmatterRanges,
       ...getExpressionProtectedRanges(code, '{', frontmatterRanges),

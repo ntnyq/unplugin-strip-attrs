@@ -1,12 +1,12 @@
 import type { FilterPattern, SourceMapCompact } from 'unplugin'
 
 /**
- * Shared quote character type used when scanning tag expressions.
+ * Active quote delimiter, or `''` outside a quoted string.
  */
 export type QuoteChar = '"' | "'" | '`' | ''
 
 /**
- * Transform output shape used by strip and tag-cleaning utilities.
+ * Result of transforming a module or a nested expression.
  */
 export interface StripResult {
   /**
@@ -20,7 +20,7 @@ export interface StripResult {
   changed: boolean
 
   /**
-   * Source map for transformed source code.
+   * Source map generated only when the source changes.
    */
   map?: SourceMapCompact
 }
@@ -35,23 +35,24 @@ export interface RemoveAttrContext {
   id: string
 
   /**
-   * Normalized attribute name.
+   * Attribute name without a leading `v-bind:`, `bind:`, or `:`.
    */
   attrName: string
 
   /**
-   * Parsed attribute value if present.
+   * Value without surrounding quotes or braces, or `undefined` when absent.
+   * Braced expressions are trimmed and left unevaluated.
    */
   attrValue: string | undefined
 }
 
 /**
- * Attribute matcher pattern.
+ * Exact string or regular expression matched against a name or value.
  */
 export type AttrPattern = string | RegExp
 
 /**
- * Rule used to keep attributes from being removed.
+ * Name pattern or callback that returns `true` to keep a matched attribute.
  */
 export type KeepRule = AttrPattern | ((ctx: RemoveAttrContext) => boolean)
 
@@ -61,47 +62,57 @@ export type KeepRule = AttrPattern | ((ctx: RemoveAttrContext) => boolean)
 export interface Options {
   /**
    * Transform phase order.
+   * @default `'pre'`
    */
   enforce?: 'post' | 'pre'
 
   /**
    * Excluded file filters.
+   * @default `[/\.d\.ts$/u]`
    */
   exclude?: FilterPattern
 
   /**
    * Included file filters.
+   * @default `[/\.(?:[cm]?[jt]sx|vue|svelte|html|astro|mdx)$/iu]`
    */
   include?: FilterPattern
 
   /**
    * Attribute names or patterns to remove.
+   * @default `['data-testid', 'data-cy']`
    */
   attrs?: AttrPattern[]
 
   /**
-   * Rules for attributes that should be kept.
+   * Keep rules applied only to attributes matched by `attrs`.
+   * @default `[]`
    */
   keepAttrs?: KeepRule[]
 
   /**
    * Attribute value patterns that should be kept.
+   * @default `[]`
    */
   keepValues?: AttrPattern[]
 
   /**
-   * Tag names to skip while stripping.
+   * Skip attributes on matching tags while still scanning their children.
+   * @default `['template']`
    */
   ignoreTagNames?: AttrPattern[]
 
   /**
-   * Whether attribute matching is case-sensitive.
+   * Match names and values case-sensitively. Regular expressions with
+   * an explicit `i` flag remain case-insensitive.
+   * @default `false`
    */
   caseSensitive?: boolean
 
   /**
    * Reserved project root option.
    *
+   * @default `process.cwd()`
    * @deprecated This option has no effect and will be removed in a future release.
    */
   root?: string

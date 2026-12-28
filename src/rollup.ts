@@ -10,7 +10,8 @@ import { StripAttrs } from '.'
  * Rollup plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // rollup.config.js
  * import { defineConfig } from 'rollup'
  * import StripAttrs from 'unplugin-strip-attrs/rollup'
@@ -20,6 +21,7 @@ import { StripAttrs } from '.'
  * })
  * ```
  */
-const rollup = StripAttrs.rollup as typeof StripAttrs.rollup
+const rollup: typeof StripAttrs.rollup = StripAttrs.rollup
+
 export default rollup
 export { rollup as 'module.exports' }

@@ -10,16 +10,21 @@ import { StripAttrs } from '.'
  * Esbuild plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // esbuild.config.js
  * import { build } from 'esbuild'
  * import StripAttrs from 'unplugin-strip-attrs/esbuild'
  *
- * build({
+ * await build({
+ *   entryPoints: ['src/index.jsx'],
+ *   bundle: true,
+ *   outfile: 'dist/index.js',
  *   plugins: [StripAttrs()],
  * })
  * ```
  */
-const esbuild = StripAttrs.esbuild as typeof StripAttrs.esbuild
+const esbuild: typeof StripAttrs.esbuild = StripAttrs.esbuild
+
 export default esbuild
 export { esbuild as 'module.exports' }

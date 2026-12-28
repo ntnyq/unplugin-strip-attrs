@@ -3,6 +3,7 @@
   "arrowParens": "avoid",
   "bracketSameLine": false,
   "bracketSpacing": true,
+  "experimentalOperatorPosition": "start",
   "embeddedLanguageFormatting": "auto",
   "endOfLine": "lf",
   "sortImports": {
@@ -15,9 +16,9 @@
   "ignorePatterns": [
     "**/node_modules/**",
     "**/dist/**",
+    "**/fixtures/**",
     "pnpm-lock.yaml",
     "**/*.min.*",
-    "**/tests/fixtures/**",
   ],
   "insertFinalNewline": true,
   "jsxSingleQuote": true,

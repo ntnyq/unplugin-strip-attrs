@@ -10,7 +10,8 @@ import { StripAttrs } from '.'
  * Rolldown plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // rolldown.config.ts/tsdown.config.ts
  * import { defineConfig } from 'rolldown'
  * import StripAttrs from 'unplugin-strip-attrs/rolldown'
@@ -20,6 +21,7 @@ import { StripAttrs } from '.'
  * })
  * ```
  */
-const rolldown = StripAttrs.rolldown as typeof StripAttrs.rolldown
+const rolldown: typeof StripAttrs.rolldown = StripAttrs.rolldown
+
 export default rolldown
 export { rolldown as 'module.exports' }

@@ -17,7 +17,18 @@ describe('options behavior', () => {
       /\.(?:[cm]?[jt]sx|vue|svelte|html|astro|mdx)$/iu,
     ])
     expect(options.exclude).toStrictEqual([/\.d\.ts$/u])
-    expect(options.root.length).toBeGreaterThan(0)
+    expect(options).toHaveProperty('root', expect.stringMatching(/./u))
+  })
+
+  it('defaults empty filter strings and preserves empty arrays', () => {
+    const defaults = resolveOptions({})
+    const empty = resolveOptions({ include: '', exclude: '' })
+    const arrays = resolveOptions({ include: [], exclude: [] })
+
+    expect(empty.include).toStrictEqual(defaults.include)
+    expect(empty.exclude).toStrictEqual(defaults.exclude)
+    expect(arrays.include).toStrictEqual([])
+    expect(arrays.exclude).toStrictEqual([])
   })
 
   it('respects include/exclude/enforce/root overrides', () => {
@@ -27,13 +38,14 @@ describe('options behavior', () => {
       include,
       exclude,
       enforce: 'pre',
+      // oxlint-disable-next-line typescript/no-deprecated -- Test legacy root support.
       root: '/tmp/project',
     })
 
     expect(options.include).toStrictEqual(include)
     expect(options.exclude).toStrictEqual(exclude)
     expect(options.enforce).toBe('pre')
-    expect(options.root).toBe('/tmp/project')
+    expect(options).toHaveProperty('root', '/tmp/project')
   })
 
   it('keeps attrs whose values match keepValues', () => {
@@ -116,6 +128,7 @@ describe('options behavior', () => {
       keepAttrs: [
         ctx => {
           seen.push(ctx.attrName)
+
           return false
         },
       ],

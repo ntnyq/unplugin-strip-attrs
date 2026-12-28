@@ -10,7 +10,8 @@ import { StripAttrs } from '.'
  * Farm plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // farm.config.ts
  * import { defineConfig } from '@farmfe/core'
  * import StripAttrs from 'unplugin-strip-attrs/farm'
@@ -20,6 +21,7 @@ import { StripAttrs } from '.'
  * })
  * ```
  */
-const farm = StripAttrs.farm as typeof StripAttrs.farm
+const farm: typeof StripAttrs.farm = StripAttrs.farm
+
 export default farm
 export { farm as 'module.exports' }

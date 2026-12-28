@@ -10,7 +10,8 @@ import { StripAttrs } from '.'
  * Vite plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // vite.config.ts
  * import { defineConfig } from 'vite'
  * import StripAttrs from 'unplugin-strip-attrs/vite'
@@ -20,6 +21,7 @@ import { StripAttrs } from '.'
  * })
  * ```
  */
-const vite = StripAttrs.vite as typeof StripAttrs.vite
+const vite: typeof StripAttrs.vite = StripAttrs.vite
+
 export default vite
 export { vite as 'module.exports' }

@@ -38,10 +38,12 @@
     "rspack",
     "tsdown",
     "tsgo",
+    "tsgolint",
     "unplugin",
     "unrs",
     "vite",
     "vitest"
   ],
-  "cSpell.allowCompoundWords": true
+  "cSpell.allowCompoundWords": true,
+  "js/ts.tsdk.path": "node_modules/typescript"
 }

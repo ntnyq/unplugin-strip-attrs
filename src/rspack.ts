@@ -10,7 +10,8 @@ import { StripAttrs } from '.'
  * Rspack plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // rspack.config.ts
  * import { defineConfig } from '@rspack/cli'
  * import StripAttrs from 'unplugin-strip-attrs/rspack'
@@ -20,6 +21,7 @@ import { StripAttrs } from '.'
  * })
  * ```
  */
-const rspack = StripAttrs.rspack as typeof StripAttrs.rspack
+const rspack: typeof StripAttrs.rspack = StripAttrs.rspack
+
 export default rspack
 export { rspack as 'module.exports' }

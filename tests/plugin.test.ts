@@ -5,6 +5,7 @@ describe('plugin transform result', () => {
   it('returns a source map for changed modules', async () => {
     const plugin = stripAttrsPlugin()
     const { transform } = plugin
+
     // oxlint-disable-next-line vitest/no-conditional-in-test
     if (!transform) {
       throw new Error('Expected the Rollup adapter to expose transform')
@@ -22,11 +23,11 @@ describe('plugin transform result', () => {
     expect(result).toStrictEqual({
       code: '<div className="ok" />',
       map: expect.objectContaining({
-        mappings: expect.any(String),
+        mappings: expect.any(String) as unknown,
         sources: ['/project/Component.jsx'],
         sourcesContent: [input],
         version: 3,
-      }),
+      }) as unknown,
     })
   })
 })

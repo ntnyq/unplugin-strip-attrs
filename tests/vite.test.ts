@@ -24,13 +24,13 @@ async function transformJsx(): Promise<string> {
         '/virtual-entry.jsx',
       )
 
-      return result?.code || ''
+      return result.code
     } catch (error) {
       if (
-        typeof error === 'object' &&
-        error !== null &&
-        'pluginCode' in error &&
-        typeof error.pluginCode === 'string'
+        typeof error === 'object'
+        && error !== null
+        && 'pluginCode' in error
+        && typeof error.pluginCode === 'string'
       ) {
         return error.pluginCode
       }

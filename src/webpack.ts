@@ -10,15 +10,17 @@ import { StripAttrs } from '.'
  * Webpack plugin
  *
  * @example
- * ```ts
+ *
+ * ```typescript
  * // webpack.config.js
  * import StripAttrs from 'unplugin-strip-attrs/webpack'
  *
  * export default {
- *  plugins: [StripAttrs()],
+ *   plugins: [StripAttrs()],
  * }
  * ```
  */
-const webpack = StripAttrs.webpack as typeof StripAttrs.webpack
+const webpack: typeof StripAttrs.webpack = StripAttrs.webpack
+
 export default webpack
 export { webpack as 'module.exports' }
