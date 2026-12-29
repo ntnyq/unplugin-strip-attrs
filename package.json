@@ -93,7 +93,7 @@
     "release:check": "run-p lint typecheck test",
     "release:version": "bumpp",
     "test": "vitest",
-    "test:bun": "bun tests/bun.integration.mjs",
+    "test:bun": "bun tests/bun.integration.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

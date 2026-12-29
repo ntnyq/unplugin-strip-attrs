@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import stripAttrs from '../dist/bun.mjs'
+import stripAttrs from 'unplugin-strip-attrs/bun'
 
 const result = await Bun.build({
   entrypoints: ['./tests/fixtures/button.jsx'],
